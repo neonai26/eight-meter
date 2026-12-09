@@ -1,0 +1,106 @@
+import com.eightmeter.app.protocol.BfgService;
+import com.eightmeter.app.protocol.NbCrypto;
+import com.eightmeter.app.protocol.NbProtocol;
+import com.eightmeter.app.protocol.NinebotSession;
+
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Paths;
+import java.util.Arrays;
+
+public final class ProtocolSelfTest {
+    public static void main(String[] args) throws Exception {
+        byte[] fw = Files.readAllBytes(Paths.get(args[0]));
+        if (fw.length != 26452) throw new AssertionError("Unexpected firmware size: " + fw.length);
+        long vsum = NbProtocol.iapVerifySum(fw);
+        if (vsum != 0xffdcd69bL) {
+            throw new AssertionError(String.format("iapVerifySum mismatch: 0x%08x", vsum));
+        }
+
+        assertTrue(NbProtocol.isV4FactoryVersion(0x0426), "0x0426 must be V4 factory");
+        assertTrue(NbProtocol.isV4FactoryVersion(0x0402), "0x0402 bootloader must be allowed in V4");
+        assertTrue(NbProtocol.isV4FactoryVersion(0x0499), "0x0499 must be V4 factory");
+        assertTrue(!NbProtocol.isV4FactoryVersion(0x058A), "0x058A must NOT be V4 factory");
+        assertTrue(!NbProtocol.isV4FactoryVersion(0x0326), "0x0326 must NOT be V4 factory");
+        assertTrue(NbProtocol.isModdedVersion(0x0588), "0x0588 must be modded");
+        assertTrue(NbProtocol.isModdedVersion(0x0589), "0x0589 must be modded");
+        assertTrue(NbProtocol.isModdedVersion(0x058A), "0x058A must be modded");
+        assertTrue(!NbProtocol.isModdedVersion(0x0426), "0x0426 must NOT be modded");
+
+        byte[] fwData = NinebotSession.GEN2_FW_DATA;
+        assertTrue(fwData.length == 16, "GEN2_FW_DATA must be 16 bytes");
+
+        NbCrypto nonSnTx = new NbCrypto(fwData);
+        NbCrypto nonSnRx = new NbCrypto(fwData);
+        byte[] btName = "TESTSN12345678".getBytes(StandardCharsets.US_ASCII);
+        nonSnTx.resetSn();
+        nonSnTx.setKey(btName, fwData);
+        nonSnRx.resetSn();
+        nonSnRx.setKey(btName, fwData);
+
+        byte[] prePlain = NbProtocol.buildPlainFrame(
+                NbProtocol.SYNC2_GEN2, NbProtocol.BT_ID, NbProtocol.BOARD_BLE,
+                NbProtocol.CMD_PRE_COMM, 0x00, new byte[0]);
+        byte[] preEnc = nonSnTx.encrypt(prePlain);
+        assertTrue(preEnc.length == 13, "PRE_COMM encrypted length must be 13");
+        assertTrue(preEnc[0] == (byte) 0x5A && preEnc[1] == (byte) 0xA5, "Gen2 header must be 5A A5");
+        assertTrue(preEnc[7] == 0x00 && preEnc[8] == 0x00, "nonSN tail[0..1] must be 0");
+        assertTrue(preEnc[11] == 0x00 && preEnc[12] == 0x00, "nonSN tail[4..5] must be 0");
+        int expectedCsum = (~(0x3E + 0x04 + 0x5B + 0x00)) & 0xFFFF;
+        int actualCsum = (preEnc[9] & 0xFF) | ((preEnc[10] & 0xFF) << 8);
+        assertTrue(actualCsum == expectedCsum, "nonSN checksum mismatch");
+        NbCrypto.DecryptResult preDec = nonSnRx.decrypt(preEnc);
+        assertTrue(preDec.rc == 0, "nonSN decrypt rc must be 0");
+        assertTrue(Arrays.equals(prePlain, preDec.plaintext), "nonSN decrypt mismatch");
+
+        byte[] auth = new byte[]{1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16};
+        byte[] genPwd = NbCrypto.generatePassword(auth);
+        assertTrue(genPwd.length == 16, "Generated password must be 16 bytes");
+
+        NbCrypto tx = new NbCrypto(fwData);
+        NbCrypto rx = new NbCrypto(fwData);
+        tx.setKey(genPwd, auth);
+        tx.setAuthParam(auth);
+        tx.startSn();
+        rx.setKey(genPwd, auth);
+        rx.setAuthParam(auth);
+        rx.startSn();
+
+        byte[] plain = NbProtocol.buildPlainFrame(
+                NbProtocol.SYNC2_GEN2, NbProtocol.BT_ID, NbProtocol.BOARD_BFG,
+                NbProtocol.CMD_READ, 0xB0, new byte[]{0x20});
+        byte[] enc = tx.encrypt(plain);
+        assertTrue(enc.length == plain[2] + 13, "Wrong encrypted length");
+        assertTrue(tx.getCounter() == 2, "First SN TX counter must be 2");
+        assertTrue(enc[enc.length - 2] == 0x00 && enc[enc.length - 1] == 0x02, "SN counter tail must be big-endian 0x0002");
+
+        NbCrypto.DecryptResult dec = rx.decrypt(enc);
+        assertTrue(dec.rc == 0, "SN decrypt rc must be 0");
+        assertTrue(Arrays.equals(plain, dec.plaintext), "SN decrypt mismatch");
+        assertTrue(rx.getCounter() == 2, "RX counter must advance to 2");
+
+        NbCrypto.DecryptResult replay = rx.decrypt(enc);
+        assertTrue(replay.rc == 2, "Replay frame must return rc=2");
+
+        byte[] truncated = Arrays.copyOf(enc, enc.length - 2);
+        byte[] repaired = NbCrypto.makeUpEncryptedIapFrame(truncated);
+        assertTrue(repaired.length == enc.length, "Makeup length mismatch");
+
+        byte[] sc = new byte[32];
+        sc[0] = 0x33; sc[1] = 0x56;
+        sc[2] = 0x02;
+        sc[3] = 0x0D;
+        sc[4] = (byte) (10000 & 0xFF); sc[5] = (byte) ((10000 >>> 8) & 0xFF);
+        int crc = NbProtocol.crc16Ccitt(sc, 0, 30);
+        sc[30] = (byte) (crc & 0xFF); sc[31] = (byte) ((crc >>> 8) & 0xFF);
+        BfgService.SoftCfg parsed = BfgService.parseSoftCfg(sc);
+        assertTrue(parsed.valid, "SoftCfg should be valid");
+        assertTrue(parsed.internalCapScale() == 4, "100Ah should use capScale=4");
+
+        System.out.println("ALL PROTOCOL SELF-TESTS PASSED! (Gen2 fwData nonSN + SN + JavaRandom + replay + fw=26452B)");
+    }
+
+    private static void assertTrue(boolean cond, String msg) {
+        if (!cond) throw new AssertionError(msg);
+    }
+}
