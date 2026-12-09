@@ -350,7 +350,7 @@ public final class BfgService {
         if (cfg.chgDetRippleMa < 200 || cfg.chgDetRippleMa > 5000) throw new Exception("两线充电纹波容限需在 0.2 ~ 5.0 A 之间");
         if (cfg.chgDetExitMa < 100 || cfg.chgDetExitMa > 5000) throw new Exception("两线充电退出电流需在 0.1 ~ 5.0 A 之间");
 
-        session.writeReg(NbProtocol.BOARD_BFG, 0xB3, new byte[]{(byte) (cfg.flags & 0x0F)});
+        session.writeReg(NbProtocol.BOARD_BFG, 0xB3, new byte[]{(byte) (cfg.flags & 0x1F)});
         session.writeReg(NbProtocol.BOARD_BFG, 0xB4, NbProtocol.u16Le(cfg.fcc10Mah));
         session.writeReg(NbProtocol.BOARD_BFG, 0xB6, NbProtocol.u16Le(cfg.fullV10Mv));
         session.writeReg(NbProtocol.BOARD_BFG, 0xB8, NbProtocol.u16Le(cfg.fullIMa));
@@ -392,20 +392,6 @@ public final class BfgService {
         int reg = isV13Plus ? 0x40 : 0x14;
         session.writeReg(NbProtocol.BOARD_BFG, reg, NbProtocol.u16Le(count));
         Thread.sleep(120);
-    }
-
-    public static void writeSn(NinebotSession session, String sn14) throws Exception {
-        if (sn14 == null || sn14.length() != 14) {
-            throw new Exception("编码必须为 14 位字母或数字");
-        }
-        for (int i = 0; i < 14; i++) {
-            char ch = sn14.charAt(i);
-            if (ch < 0x20 || ch > 0x7E) {
-                throw new Exception("编码只能包含英文字母、数字和常见符号");
-            }
-        }
-        session.writeReg(NbProtocol.BOARD_BFG, 0x48, sn14.getBytes(StandardCharsets.US_ASCII));
-        Thread.sleep(150);
     }
 
     public static void runMaintenanceAction(NinebotSession session, int actionCode, boolean isV13Plus) throws Exception {

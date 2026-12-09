@@ -13,10 +13,11 @@ An Android Bluetooth tool for debugging factory metering modules and using enhan
 
 ## Modded Metering Features
 
-- **Live Diagnostics**: View SOC %, total voltage, real-time current, temperature, remaining/full capacity (`20–200 Ah`), battery health (SOH), cycle count, runtime, auxiliary charge voltage, and charging state.
-- **Soft-Parameter Console**: Adjust capacity (`20–200 Ah`), full/empty voltage, charge cutoff current, over-voltage/over-current/over-temperature protection, parking calibration window, two-wire charger detection thresholds, smart switches, and dashboard current limit.
+- **Live Diagnostics**: View SOC %, total voltage, real-time current, temperature, remaining/full capacity (`20–200 Ah`), battery health (SOH), cycle count, runtime, auxiliary charge voltage, charging state, and active metering mode.
+- **Dual Metering Modes (Standard Coulomb / Rider Swap-Battery)**: Defaults to standard Coulomb counting; enabling Rider Swap-Battery Mode disables Coulomb charge/discharge correction and calculates SOC purely from the 11-point voltage curve—ideal for frequent battery swapping and switchable anytime in the Soft-Parameter Console.
+- **Soft-Parameter Console**: Adjust capacity (`20–200 Ah`), full/empty voltage, charge cutoff current, over-voltage/over-current/over-temperature protection, parking calibration window, two-wire charger detection thresholds, smart switches (including Rider Swap-Battery Mode), and dashboard current limit.
 - **11-Point OCV-SOC Curve**: Customize `0%–100%` voltage points in 10% steps with a one-tap default 20S curve preset.
-- **Riding Diagnostics & Maintenance**: Inspect peak discharge/regen current, min/max voltage & temperature, dynamic internal resistance (`mΩ`), and SOH self-learning status; run zero-current calibration, OCV SOC recalculation, cycle count / module code editing, record reset, and factory defaults restore.
+- **Riding Diagnostics & Maintenance**: Inspect peak discharge/regen current, min/max voltage & temperature, dynamic internal resistance (`mΩ`), and SOH self-learning status; run zero-current calibration, OCV SOC recalculation, cycle count adjustment, record reset, and factory defaults restore.
 
 ## Screenshots
 
@@ -26,4 +27,4 @@ An Android Bluetooth tool for debugging factory metering modules and using enhan
 
 ## Download
 
-- Signed Android APK (Android 7.0+): [`releases/8号计量_v1.0.0.apk`](releases/8号计量_v1.0.0.apk)
+- Signed Android APK (Android 7.0+): [`releases/8号计量_v1.0.1.apk`](releases/8号计量_v1.0.1.apk)

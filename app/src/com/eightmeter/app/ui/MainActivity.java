@@ -314,7 +314,7 @@ public final class MainActivity extends Activity {
             titleRow.addView(tvName);
 
             if (sd.isLikelyNinebot) {
-                TextView tag = UiKit.makeBadge(this, "九号车辆", UiKit.COLOR_PRIMARY, UiKit.COLOR_PRIMARY_LIGHT);
+                TextView tag = UiKit.makeBadge(this, "计量设备", UiKit.COLOR_PRIMARY, UiKit.COLOR_PRIMARY_LIGHT);
                 LinearLayout.LayoutParams tlp = new LinearLayout.LayoutParams(
                         ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
                 tlp.leftMargin = UiKit.dp(this, 8);
@@ -705,9 +705,10 @@ public final class MainActivity extends Activity {
                 UiKit.makeMetricTile(this, "辅助充电口电压", String.format(Locale.US, "%.2f V", s.auxChargeVoltageV)),
                 UiKit.makeMetricTile(this, "预计时间", estText)));
 
+        String modeText = (s.softCfg.valid && (s.softCfg.flags & 0x10) != 0) ? "换电纯电压" : "标准库仑计";
         gridCard.addView(UiKit.makeTwoColRow(this,
                 UiKit.makeMetricTile(this, "累计运行时长", String.format(Locale.US, "%.1f 小时", s.runTimeMin / 60.0)),
-                UiKit.makeMetricTile(this, "模块编码", s.sn.isEmpty() ? "--" : s.sn)));
+                UiKit.makeMetricTile(this, "当前计量模式", modeText)));
 
         contentContainer.addView(gridCard);
     }
@@ -749,6 +750,7 @@ public final class MainActivity extends Activity {
         EditText etDetExit = UiKit.makeNumberInputRow(this, card, "两线充电退出电流",
                 String.format(Locale.US, "%.1f", c.chgDetExitMa / 1000.0), "A", true);
 
+        Switch swSwapMode = UiKit.makeSwitchRow(this, card, "骑手换电模式（纯电压电量）", "取消库仑计充放电修正，仅按 11 档电压曲线换算电量", (c.flags & 0x10) != 0);
         Switch swParkOcv = UiKit.makeSwitchRow(this, card, "驻车自动校准", "停车静置后根据电压缓慢修正电量", (c.flags & 0x01) != 0);
         Switch swBiDir = UiKit.makeSwitchRow(this, card, "电量双向校准", "允许电量向上或向下自动修正", (c.flags & 0x02) != 0);
         Switch swShortTrip = UiKit.makeSwitchRow(this, card, "短行程自动存档", "防止短途骑行后重启电量跳变", (c.flags & 0x04) != 0);
@@ -777,6 +779,7 @@ public final class MainActivity extends Activity {
                 if (swBiDir.isChecked()) f |= 0x02;
                 if (swShortTrip.isChecked()) f |= 0x04;
                 if (swTwoWireOt.isChecked()) f |= 0x08;
+                if (swSwapMode.isChecked()) f |= 0x10;
                 next.flags = f;
                 boolean restoreVal = swSocRestore.isChecked();
 
@@ -939,10 +942,6 @@ public final class MainActivity extends Activity {
             Button bCycle = UiKit.makeOutlineButton(this, "修改循环次数", UiKit.COLOR_SUBTEXT);
             bCycle.setOnClickListener(v -> promptModifyCycle(s.cycleCount, true));
 
-            Button bSn = UiKit.makeOutlineButton(this, "修改模块编码", UiKit.COLOR_SUBTEXT);
-            bSn.setOnClickListener(v -> promptModifySn(s.sn));
-            toolCard.addView(UiKit.makeTwoColRow(this, bCycle, bSn));
-
             Button bClearSoh = UiKit.makeOutlineButton(this, "清除健康度记录", UiKit.COLOR_WARN);
             bClearSoh.setOnClickListener(v -> confirmAction(
                     "清除健康度记录",
@@ -952,6 +951,7 @@ public final class MainActivity extends Activity {
                         snapshot = BfgService.readFullSnapshot(session);
                     }, "已清除健康度记录")
             ));
+            toolCard.addView(UiKit.makeTwoColRow(this, bCycle, bClearSoh));
 
             Button bFactoryReset = UiKit.makeOutlineButton(this, "恢复默认参数", UiKit.COLOR_DANGER);
             bFactoryReset.setOnClickListener(v -> confirmAction(
@@ -962,7 +962,7 @@ public final class MainActivity extends Activity {
                         snapshot = BfgService.readFullSnapshot(session);
                     }, "已恢复默认参数")
             ));
-            toolCard.addView(UiKit.makeTwoColRow(this, bClearSoh, bFactoryReset));
+            toolCard.addView(bFactoryReset);
         }
 
         contentContainer.addView(toolCard);
@@ -1258,25 +1258,6 @@ public final class MainActivity extends Activity {
                     } catch (NumberFormatException e) {
                         toast("请输入有效数字");
                     }
-                })
-                .show();
-    }
-
-    private void promptModifySn(String currentSn) {
-        EditText et = new EditText(this);
-        et.setText(currentSn != null ? currentSn : "");
-        et.setHint("输入 14 位字母或数字编码");
-        et.setPadding(UiKit.dp(this, 20), UiKit.dp(this, 14), UiKit.dp(this, 20), UiKit.dp(this, 14));
-        new AlertDialog.Builder(this)
-                .setTitle("修改模块编码 (14位)")
-                .setView(et)
-                .setNegativeButton("取消", null)
-                .setPositiveButton("确定", (d, w) -> {
-                    String sn = et.getText().toString().trim();
-                    runTask("正在修改模块编码...", () -> {
-                        BfgService.writeSn(session, sn);
-                        snapshot = BfgService.readFullSnapshot(session);
-                    }, "模块编码已更新");
                 })
                 .show();
     }

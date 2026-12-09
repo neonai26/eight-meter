@@ -11,9 +11,9 @@ import java.util.Arrays;
 public final class ProtocolSelfTest {
     public static void main(String[] args) throws Exception {
         byte[] fw = Files.readAllBytes(Paths.get(args[0]));
-        if (fw.length != 26452) throw new AssertionError("Unexpected firmware size: " + fw.length);
+        if (fw.length != 26512) throw new AssertionError("Unexpected firmware size: " + fw.length);
         long vsum = NbProtocol.iapVerifySum(fw);
-        if (vsum != 0xffdcd69bL) {
+        if (vsum != 0xffdcb2bdL) {
             throw new AssertionError(String.format("iapVerifySum mismatch: 0x%08x", vsum));
         }
 
@@ -96,8 +96,15 @@ public final class ProtocolSelfTest {
         BfgService.SoftCfg parsed = BfgService.parseSoftCfg(sc);
         assertTrue(parsed.valid, "SoftCfg should be valid");
         assertTrue(parsed.internalCapScale() == 4, "100Ah should use capScale=4");
+        assertTrue((parsed.flags & 0x10) == 0, "Default SoftCfg bit4 should be 0 (standard Coulomb mode)");
 
-        System.out.println("ALL PROTOCOL SELF-TESTS PASSED! (Gen2 fwData nonSN + SN + JavaRandom + replay + fw=26452B)");
+        sc[3] = 0x1D;
+        int crc2 = NbProtocol.crc16Ccitt(sc, 0, 30);
+        sc[30] = (byte) (crc2 & 0xFF); sc[31] = (byte) ((crc2 >>> 8) & 0xFF);
+        BfgService.SoftCfg parsedSwap = BfgService.parseSoftCfg(sc);
+        assertTrue(parsedSwap.valid && (parsedSwap.flags & 0x10) != 0, "SoftCfg bit4 should enable rider swap-battery mode");
+
+        System.out.println("ALL PROTOCOL SELF-TESTS PASSED! (Gen2 fwData nonSN + SN + JavaRandom + replay + dual-mode fw=26512B)");
     }
 
     private static void assertTrue(boolean cond, String msg) {

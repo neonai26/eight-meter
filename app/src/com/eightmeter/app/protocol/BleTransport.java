@@ -308,7 +308,7 @@ public final class BleTransport {
             }
 
             if (primaryWrite == null || primaryNotify == null) {
-                connectError = "该蓝牙设备不是支持的九号车辆";
+                connectError = "该蓝牙设备不是支持的计量设备";
                 connectLatch.countDown();
                 return;
             }
