@@ -54,7 +54,7 @@ if [ ! -f "$KEYSTORE" ]; then
     -dname "CN=EightMeter"
 fi
 
-FINAL_APK="$OUT_DIR/8号计量_v1.0.1.apk"
+FINAL_APK="$OUT_DIR/8号计量_v1.0.2.apk"
 "$BT/apksigner" sign \
   --ks "$KEYSTORE" \
   --ks-key-alias "$KS_ALIAS" \

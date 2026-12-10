@@ -665,8 +665,10 @@ public final class MainActivity extends Activity {
         tvSoc.setTypeface(Typeface.DEFAULT_BOLD);
         tvSoc.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
 
-        String chgLabel = (s.twoWireState == 2) ? "两线充电中"
-                : (s.twoWireState == 1 ? "识别充电中" : (s.currentMa < -300 ? "充电中" : "待机 / 骑行"));
+        String chgLabel = (s.twoWireState == 2) ? "正负极充电中"
+                : (s.twoWireState == 1 ? "识别充电中"
+                : (s.currentMa > 300 ? "充电中"
+                : (s.currentMa < -300 ? "骑行中" : "待机中")));
         TextView tvChg = UiKit.makeBadge(this, chgLabel, Color.WHITE, Color.parseColor("#33FFFFFF"));
 
         top.addView(tvSoc);
@@ -685,6 +687,31 @@ public final class MainActivity extends Activity {
         tvSub.setLayoutParams(slp);
         hero.addView(tvSub);
         contentContainer.addView(hero);
+
+        if (s.softCfg.valid) {
+            boolean swapOn = (s.softCfg.flags & 0x10) != 0;
+            LinearLayout modeCard = UiKit.makeCard(this);
+            modeCard.setBackground(UiKit.roundedRect(
+                    swapOn ? UiKit.COLOR_PRIMARY_LIGHT : UiKit.COLOR_CARD,
+                    16,
+                    swapOn ? UiKit.COLOR_PRIMARY : UiKit.COLOR_BORDER,
+                    1,
+                    this));
+            Switch swQuickSwap = UiKit.makeSwitchRow(
+                    this, modeCard,
+                    "骑手换电模式（纯电压电量）",
+                    swapOn ? "已开启：取消库仑计修正，仅按 11 档电压曲线换算电量"
+                           : "当前为标准库仑计模式，开启后适合频繁换电使用",
+                    swapOn);
+            swQuickSwap.setOnCheckedChangeListener((btn, checked) -> {
+                int nextFlags = checked ? (s.softCfg.flags | 0x10) : (s.softCfg.flags & ~0x10);
+                runTask(checked ? "正在开启骑手换电模式..." : "正在切回标准库仑计模式...", () -> {
+                    BfgService.writeSoftCfgFlags(session, nextFlags);
+                    snapshot = BfgService.readFullSnapshot(session);
+                }, checked ? "已开启骑手换电模式（纯电压电量）" : "已切回标准库仑计模式");
+            });
+            contentContainer.addView(modeCard);
+        }
 
         LinearLayout gridCard = UiKit.makeCard(this);
         gridCard.addView(UiKit.makeSectionTitle(this, "电池实时数据"));
@@ -731,6 +758,14 @@ public final class MainActivity extends Activity {
                 String.format(Locale.US, "%.1f", c.fcc10Mah / 100.0), "Ah", true);
         EditText etFullV = UiKit.makeNumberInputRow(this, card, "满电电压",
                 String.format(Locale.US, "%.2f", c.fullV10Mv / 100.0), "V", true);
+        TextView tvFullVHint = UiKit.makeHintText(this, "建议比电池满电电压低 0.5–1V，可提前显示 UI 电量 100%");
+        tvFullVHint.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
+        LinearLayout.LayoutParams fhlp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        fhlp.topMargin = -UiKit.dp(this, 6);
+        fhlp.bottomMargin = UiKit.dp(this, 10);
+        tvFullVHint.setLayoutParams(fhlp);
+        card.addView(tvFullVHint);
         EditText etEmptyV = UiKit.makeNumberInputRow(this, card, "欠压放空电压",
                 String.format(Locale.US, "%.2f", c.emptyV10Mv / 100.0), "V", true);
         EditText etFullI = UiKit.makeNumberInputRow(this, card, "充满截止电流",
@@ -743,18 +778,18 @@ public final class MainActivity extends Activity {
                 String.format(Locale.US, "%.1f", c.chgOt01C / 10.0), "°C", true);
         EditText etOcvWin = UiKit.makeNumberInputRow(this, card, "驻车校准等待",
                 String.valueOf(Math.max(10, c.ocvWinS / 60)), "分钟", false);
-        EditText etDetEnter = UiKit.makeNumberInputRow(this, card, "两线充电进入电流",
+        EditText etDetEnter = UiKit.makeNumberInputRow(this, card, "仅正负极充电开启充电动画进入电流",
                 String.format(Locale.US, "%.1f", c.chgDetEnterMa / 1000.0), "A", true);
-        EditText etDetRipple = UiKit.makeNumberInputRow(this, card, "两线充电纹波容限",
+        EditText etDetRipple = UiKit.makeNumberInputRow(this, card, "仅正负极充电开启充电动画纹波容限",
                 String.format(Locale.US, "%.2f", c.chgDetRippleMa / 1000.0), "A", true);
-        EditText etDetExit = UiKit.makeNumberInputRow(this, card, "两线充电退出电流",
+        EditText etDetExit = UiKit.makeNumberInputRow(this, card, "仅正负极充电开启充电动画退出电流",
                 String.format(Locale.US, "%.1f", c.chgDetExitMa / 1000.0), "A", true);
 
         Switch swSwapMode = UiKit.makeSwitchRow(this, card, "骑手换电模式（纯电压电量）", "取消库仑计充放电修正，仅按 11 档电压曲线换算电量", (c.flags & 0x10) != 0);
         Switch swParkOcv = UiKit.makeSwitchRow(this, card, "驻车自动校准", "停车静置后根据电压缓慢修正电量", (c.flags & 0x01) != 0);
         Switch swBiDir = UiKit.makeSwitchRow(this, card, "电量双向校准", "允许电量向上或向下自动修正", (c.flags & 0x02) != 0);
         Switch swShortTrip = UiKit.makeSwitchRow(this, card, "短行程自动存档", "防止短途骑行后重启电量跳变", (c.flags & 0x04) != 0);
-        Switch swTwoWireOt = UiKit.makeSwitchRow(this, card, "两线充电高温保护", "使用第三方充电器时同样启用过温保护", (c.flags & 0x08) != 0);
+        Switch swTwoWireOt = UiKit.makeSwitchRow(this, card, "仅正负极充电开启充电动画高温保护", "仅正负极充电时同样启用过温保护", (c.flags & 0x08) != 0);
         Switch swSocRestore = UiKit.makeSwitchRow(this, card, "重启记忆上次电量", "开启后断电重启保留上次剩余电量", s.socRestoreEnabled);
 
         Button btnSave = UiKit.makeButton(this, "保存参数设置", UiKit.COLOR_PRIMARY, Color.WHITE);
@@ -828,13 +863,8 @@ public final class MainActivity extends Activity {
             );
         }
 
-        Button btnDefault = UiKit.makeOutlineButton(this, "填入默认 20 串曲线", UiKit.COLOR_SUBTEXT);
-        btnDefault.setOnClickListener(v -> {
-            for (int i = 0; i < 11; i++) {
-                inputs[i].setText(String.format(Locale.US, "%.2f", BfgService.DEFAULT_OCV_20S[i] / 100.0));
-            }
-            toast("已填入默认曲线，点击「保存曲线」生效");
-        });
+        Button btnDefault = UiKit.makeOutlineButton(this, "选择预设曲线", UiKit.COLOR_PRIMARY);
+        btnDefault.setOnClickListener(v -> showOcvPresetDialog(inputs));
 
         Button btnSave = UiKit.makeButton(this, "保存电量曲线", UiKit.COLOR_PRIMARY, Color.WHITE);
         btnSave.setOnClickListener(v -> {
@@ -1260,6 +1290,129 @@ public final class MainActivity extends Activity {
                     }
                 })
                 .show();
+    }
+
+    private void showOcvPresetDialog(EditText[] inputs) {
+        final int[] selVolt = {72};
+        final int[] selChem = {BfgService.CHEM_NCM_STD};
+        final int[] selExtra = {0};
+
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setPadding(UiKit.dp(this, 20), UiKit.dp(this, 16), UiKit.dp(this, 20), UiKit.dp(this, 8));
+
+        TextView tvSummary = new TextView(this);
+        tvSummary.setTextColor(UiKit.COLOR_PRIMARY);
+        tvSummary.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
+        tvSummary.setTypeface(Typeface.DEFAULT_BOLD);
+        tvSummary.setBackground(UiKit.roundedRect(UiKit.COLOR_PRIMARY_LIGHT, 10, 0, 0, this));
+        tvSummary.setPadding(UiKit.dp(this, 12), UiKit.dp(this, 10), UiKit.dp(this, 12), UiKit.dp(this, 10));
+
+        Button[] voltBtns = new Button[3];
+        Button[] chemBtns = new Button[3];
+        Button[] extraBtns = new Button[3];
+
+        int[] volts = {48, 60, 72};
+        String[] chemNames = {"普压三元", "高压三元", "磷酸铁锂"};
+        String[] extraNames = {"标准串数", "+1 串", "+2 串"};
+
+        Runnable refreshUi = () -> {
+            for (int i = 0; i < 3; i++) {
+                boolean av = (volts[i] == selVolt[0]);
+                voltBtns[i].setBackground(UiKit.roundedRect(av ? UiKit.COLOR_PRIMARY : UiKit.COLOR_CARD, 10, av ? UiKit.COLOR_PRIMARY : UiKit.COLOR_BORDER, 1, this));
+                voltBtns[i].setTextColor(av ? Color.WHITE : UiKit.COLOR_TEXT);
+
+                boolean ac = (i == selChem[0]);
+                chemBtns[i].setBackground(UiKit.roundedRect(ac ? UiKit.COLOR_PRIMARY : UiKit.COLOR_CARD, 10, ac ? UiKit.COLOR_PRIMARY : UiKit.COLOR_BORDER, 1, this));
+                chemBtns[i].setTextColor(ac ? Color.WHITE : UiKit.COLOR_TEXT);
+
+                boolean ae = (i == selExtra[0]);
+                extraBtns[i].setBackground(UiKit.roundedRect(ae ? UiKit.COLOR_PRIMARY : UiKit.COLOR_CARD, 10, ae ? UiKit.COLOR_PRIMARY : UiKit.COLOR_BORDER, 1, this));
+                extraBtns[i].setTextColor(ae ? Color.WHITE : UiKit.COLOR_TEXT);
+            }
+            int sCnt = BfgService.getPresetSeriesCount(selVolt[0], selChem[0], selExtra[0]);
+            int[] pts = BfgService.buildPresetOcvCurve(selVolt[0], selChem[0], selExtra[0]);
+            tvSummary.setText(String.format(Locale.US, "%dV %s · %d 串（%.2fV ~ %.2fV）",
+                    selVolt[0], chemNames[selChem[0]], sCnt, pts[0] / 100.0, pts[10] / 100.0));
+        };
+
+        box.addView(makePresetGroupLabel("电压平台"));
+        box.addView(makePresetBtnRow(new String[]{"48V", "60V", "72V"}, voltBtns, idx -> {
+            selVolt[0] = volts[idx];
+            refreshUi.run();
+        }));
+
+        box.addView(makePresetGroupLabel("电芯类型"));
+        box.addView(makePresetBtnRow(chemNames, chemBtns, idx -> {
+            selChem[0] = idx;
+            refreshUi.run();
+        }));
+
+        box.addView(makePresetGroupLabel("串数微调（兼容多加 1–2 串）"));
+        box.addView(makePresetBtnRow(extraNames, extraBtns, idx -> {
+            selExtra[0] = idx;
+            refreshUi.run();
+        }));
+
+        LinearLayout.LayoutParams slp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        slp.topMargin = UiKit.dp(this, 6);
+        tvSummary.setLayoutParams(slp);
+        box.addView(tvSummary);
+        refreshUi.run();
+
+        new AlertDialog.Builder(this)
+                .setTitle("选择预设电量曲线")
+                .setView(box)
+                .setNegativeButton("取消", null)
+                .setPositiveButton("填入曲线", (d, w) -> {
+                    int sCnt = BfgService.getPresetSeriesCount(selVolt[0], selChem[0], selExtra[0]);
+                    int[] pts = BfgService.buildPresetOcvCurve(selVolt[0], selChem[0], selExtra[0]);
+                    for (int i = 0; i < 11; i++) {
+                        inputs[i].setText(String.format(Locale.US, "%.2f", pts[i] / 100.0));
+                    }
+                    toast("已填入 " + selVolt[0] + "V " + chemNames[selChem[0]] + " " + sCnt + " 串曲线，请点击「保存电量曲线」生效");
+                })
+                .show();
+    }
+
+    private TextView makePresetGroupLabel(String title) {
+        TextView tv = new TextView(this);
+        tv.setText(title);
+        tv.setTextColor(UiKit.COLOR_SUBTEXT);
+        tv.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        lp.bottomMargin = UiKit.dp(this, 6);
+        tv.setLayoutParams(lp);
+        return tv;
+    }
+
+    private interface IntAction {
+        void run(int idx);
+    }
+
+    private LinearLayout makePresetBtnRow(String[] labels, Button[] outBtns, IntAction onClick) {
+        LinearLayout row = new LinearLayout(this);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        LinearLayout.LayoutParams rlp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        rlp.bottomMargin = UiKit.dp(this, 12);
+        row.setLayoutParams(rlp);
+        for (int i = 0; i < labels.length; i++) {
+            final int idx = i;
+            Button b = UiKit.makeOutlineButton(this, labels[i], UiKit.COLOR_TEXT);
+            b.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
+            b.setPadding(UiKit.dp(this, 6), UiKit.dp(this, 8), UiKit.dp(this, 6), UiKit.dp(this, 8));
+            b.setMinHeight(UiKit.dp(this, 38));
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+            if (i > 0) lp.leftMargin = UiKit.dp(this, 8);
+            b.setLayoutParams(lp);
+            b.setOnClickListener(v -> onClick.run(idx));
+            outBtns[i] = b;
+            row.addView(b);
+        }
+        return row;
     }
 
     private void confirmAction(String title, String msg, Runnable onConfirm) {

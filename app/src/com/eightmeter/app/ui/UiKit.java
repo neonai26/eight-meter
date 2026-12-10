@@ -184,6 +184,7 @@ public final class UiKit {
         tv.setText(label);
         tv.setTextColor(COLOR_TEXT);
         tv.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
+        tv.setPadding(0, 0, dp(ctx, 8), 0);
         tv.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
 
         EditText et = new EditText(ctx);

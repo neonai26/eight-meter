@@ -28,6 +28,41 @@ public final class BfgService {
             new FactoryPreset("P7-60", "72V 60Ah", 0xD1),
     };
 
+    public static final int CHEM_NCM_STD = 0;
+    public static final int CHEM_NCM_HV = 1;
+    public static final int CHEM_LFP = 2;
+
+    private static final int[] CELL_OCV_NCM_STD_MV = {
+            3000, 3450, 3550, 3600, 3650, 3710, 3790, 3880, 3980, 4080, 4200
+    };
+    private static final int[] CELL_OCV_NCM_HV_MV = {
+            3000, 3520, 3600, 3650, 3710, 3780, 3870, 3970, 4080, 4200, 4350
+    };
+    private static final int[] CELL_OCV_LFP_MV = {
+            2500, 3050, 3180, 3220, 3250, 3270, 3290, 3310, 3330, 3360, 3600
+    };
+
+    public static int getPresetSeriesCount(int nominalV, int chem, int extraSeries) {
+        int base;
+        if (chem == CHEM_LFP) {
+            base = (nominalV == 48) ? 16 : (nominalV == 60 ? 20 : 24);
+        } else {
+            base = (nominalV == 48) ? 13 : (nominalV == 60 ? 16 : 20);
+        }
+        return base + extraSeries;
+    }
+
+    public static int[] buildPresetOcvCurve(int nominalV, int chem, int extraSeries) {
+        int series = getPresetSeriesCount(nominalV, chem, extraSeries);
+        int[] cell = (chem == CHEM_NCM_HV) ? CELL_OCV_NCM_HV_MV
+                : (chem == CHEM_LFP ? CELL_OCV_LFP_MV : CELL_OCV_NCM_STD_MV);
+        int[] out = new int[11];
+        for (int i = 0; i < 11; i++) {
+            out[i] = (cell[i] * series + 5) / 10;
+        }
+        return out;
+    }
+
     public static final int[] DEFAULT_OCV_20S = new int[]{
             6000, 7084, 7195, 7250, 7317, 7419, 7614, 7795, 8005, 8228, 8550
     };
@@ -336,6 +371,11 @@ public final class BfgService {
         return s;
     }
 
+    public static void writeSoftCfgFlags(NinebotSession session, int flags) throws Exception {
+        session.writeReg(NbProtocol.BOARD_BFG, 0xB3, new byte[]{(byte) (flags & 0x1F)});
+        Thread.sleep(150);
+    }
+
     public static void writeSoftCfg(NinebotSession session, SoftCfg cfg) throws Exception {
         if (cfg.fcc10Mah < 2000 || cfg.fcc10Mah > 20000) throw new Exception("电池容量需在 20 ~ 200 Ah 之间");
         if (cfg.fullV10Mv < 3500 || cfg.fullV10Mv > 10000) throw new Exception("满电电压需在 35.0 ~ 100.0 V 之间");
@@ -346,9 +386,9 @@ public final class BfgService {
         if (cfg.chgOcMa < 5000 || cfg.chgOcMa > 60000) throw new Exception("充电过流保护需在 5.0 ~ 60.0 A 之间");
         if (cfg.chgOt01C < 300 || cfg.chgOt01C > 650) throw new Exception("充电高温保护需在 30.0 ~ 65.0 °C 之间");
         if (cfg.ocvWinS < 600 || cfg.ocvWinS > 7200) throw new Exception("驻车校准等待时间需在 10 ~ 120 分钟之间");
-        if (cfg.chgDetEnterMa < 500 || cfg.chgDetEnterMa > 10000) throw new Exception("两线充电进入电流需在 0.5 ~ 10.0 A 之间");
-        if (cfg.chgDetRippleMa < 200 || cfg.chgDetRippleMa > 5000) throw new Exception("两线充电纹波容限需在 0.2 ~ 5.0 A 之间");
-        if (cfg.chgDetExitMa < 100 || cfg.chgDetExitMa > 5000) throw new Exception("两线充电退出电流需在 0.1 ~ 5.0 A 之间");
+        if (cfg.chgDetEnterMa < 500 || cfg.chgDetEnterMa > 10000) throw new Exception("仅正负极充电开启充电动画进入电流需在 0.5 ~ 10.0 A 之间");
+        if (cfg.chgDetRippleMa < 200 || cfg.chgDetRippleMa > 5000) throw new Exception("仅正负极充电开启充电动画纹波容限需在 0.2 ~ 5.0 A 之间");
+        if (cfg.chgDetExitMa < 100 || cfg.chgDetExitMa > 5000) throw new Exception("仅正负极充电开启充电动画退出电流需在 0.1 ~ 5.0 A 之间");
 
         session.writeReg(NbProtocol.BOARD_BFG, 0xB3, new byte[]{(byte) (cfg.flags & 0x1F)});
         session.writeReg(NbProtocol.BOARD_BFG, 0xB4, NbProtocol.u16Le(cfg.fcc10Mah));
