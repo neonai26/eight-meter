@@ -9,7 +9,7 @@ BASE="$(cd "$(dirname "$0")" && pwd)"
 BUILD="$BASE/build"
 OUT_DIR="$(cd "$BASE/.." && pwd)/releases"
 KEYSTORE="${KEYSTORE_PATH:-$BUILD/debug.jks}"
-KS_PASS="${KEYSTORE_PASS:-eightmeter123}"
+KS_PASS="${KEYSTORE_PASS:-android}"
 KS_ALIAS="${KEYSTORE_ALIAS:-eightmeter}"
 
 rm -rf "$BUILD"
@@ -54,7 +54,7 @@ if [ ! -f "$KEYSTORE" ]; then
     -dname "CN=EightMeter"
 fi
 
-FINAL_APK="$OUT_DIR/八号修车_v1.0.4.apk"
+FINAL_APK="$OUT_DIR/八号修车_v1.0.5.apk"
 "$BT/apksigner" sign \
   --ks "$KEYSTORE" \
   --ks-key-alias "$KS_ALIAS" \

@@ -861,7 +861,7 @@ public final class MainActivity extends Activity {
         card.addView(UiKit.makeSectionTitle(this, "11 档电量-电压曲线"));
 
         if (!s.softCfg.valid || s.softCfg.version < 2) {
-            card.addView(UiKit.makeHintText(this, "当前增强版不支持自定义电量曲线，请升级至 V14。"));
+            card.addView(UiKit.makeHintText(this, "当前增强版不支持自定义电量曲线。"));
             contentContainer.addView(card);
             return;
         }
@@ -914,11 +914,23 @@ public final class MainActivity extends Activity {
             LinearLayout bbCard = UiKit.makeCard(this);
             bbCard.addView(UiKit.makeSectionTitle(this, "骑行体检记录"));
 
+            String maxVStr = (bb.maxV10Mv > 0 && bb.maxV10Mv < 0xFFFF)
+                    ? String.format(Locale.US, "%.2f", bb.maxV10Mv / 100.0) : "--";
+            String minVStr = (bb.minV10Mv > 0 && bb.minV10Mv < 0xFFFF)
+                    ? String.format(Locale.US, "%.2f", bb.minV10Mv / 100.0) : "--";
+            String voltRange = ("--".equals(maxVStr) && "--".equals(minVStr))
+                    ? "--" : (maxVStr + " / " + minVStr + " V");
+
+            String maxTStr = (bb.maxTemp01C > -400 && bb.maxTemp01C < 1500)
+                    ? String.format(Locale.US, "%.1f", bb.maxTemp01C / 10.0) : "--";
+            String minTStr = (bb.minTemp01C > -400 && bb.minTemp01C < 1500)
+                    ? String.format(Locale.US, "%.1f", bb.minTemp01C / 10.0) : "--";
+            String tempRange = ("--".equals(maxTStr) && "--".equals(minTStr))
+                    ? "--" : (maxTStr + " / " + minTStr + " °C");
+
             bbCard.addView(UiKit.makeTwoColRow(this,
-                    UiKit.makeMetricTile(this, "最高 / 最低电压",
-                            String.format(Locale.US, "%.2f / %.2f V", bb.maxV10Mv / 100.0, bb.minV10Mv / 100.0)),
-                    UiKit.makeMetricTile(this, "最高 / 最低温度",
-                            String.format(Locale.US, "%.1f / %.1f °C", bb.maxTemp01C / 10.0, bb.minTemp01C / 10.0))));
+                    UiKit.makeMetricTile(this, "最高 / 最低电压", voltRange),
+                    UiKit.makeMetricTile(this, "最高 / 最低温度", tempRange)));
 
             bbCard.addView(UiKit.makeTwoColRow(this,
                     UiKit.makeMetricTile(this, "峰值放电 / 回充",
@@ -937,8 +949,10 @@ public final class MainActivity extends Activity {
             BfgService.SohLearn sl = s.sohLearn;
             LinearLayout slCard = UiKit.makeCard(this);
             slCard.addView(UiKit.makeSectionTitle(this, "容量自学习状态"));
+            String capStr = sl.smoothCapMah > 0
+                    ? String.format(Locale.US, "%.2f Ah", sl.smoothCapMah / 1000.0) : "--";
             slCard.addView(UiKit.makeTwoColRow(this,
-                    UiKit.makeMetricTile(this, "平滑学习容量", String.format(Locale.US, "%.2f Ah", sl.smoothCapMah / 1000.0)),
+                    UiKit.makeMetricTile(this, "平滑学习容量", capStr),
                     UiKit.makeMetricTile(this, "已学习次数", sl.learnCount + " 次")));
             contentContainer.addView(slCard);
         }

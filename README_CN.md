@@ -26,4 +26,4 @@
 
 ## 下载安装
 
-- 已签名安卓安装包（Android 7.0+）：[`releases/八号修车_v1.0.4.apk`](releases/八号修车_v1.0.4.apk)
+- 已签名安卓安装包（Android 7.0+）：[`releases/八号修车_v1.0.5.apk`](releases/八号修车_v1.0.5.apk)

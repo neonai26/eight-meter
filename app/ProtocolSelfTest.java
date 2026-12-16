@@ -122,7 +122,49 @@ public final class ProtocolSelfTest {
         assertTrue(BfgService.getPresetSeriesCount(72, BfgService.CHEM_NCM_STD, 2) == 22, "72V NCM +2 should be 22S");
         assertTrue(BfgService.getPresetSeriesCount(48, BfgService.CHEM_NCM_HV, 1) == 14, "48V HV NCM +1 should be 14S");
 
-        System.out.println("ALL PROTOCOL SELF-TESTS PASSED! (Gen2 + V4.0.0 dual-mode fw=26512B + 18 NCM OCV presets)");
+        byte[] bbRaw = new byte[32];
+        System.arraycopy(NbProtocol.u32Le(85400L), 0, bbRaw, 0x00, 4);
+        System.arraycopy(NbProtocol.u32Le(18200L), 0, bbRaw, 0x04, 4);
+        System.arraycopy(NbProtocol.u32Le(45600L), 0, bbRaw, 0x08, 4);
+        System.arraycopy(NbProtocol.u32Le(3200L), 0, bbRaw, 0x0C, 4);
+        System.arraycopy(NbProtocol.u16Le(7250), 0, bbRaw, 0x10, 2);
+        System.arraycopy(NbProtocol.u16Le(8390), 0, bbRaw, 0x12, 2);
+        System.arraycopy(NbProtocol.u16Le(385), 0, bbRaw, 0x14, 2);
+        System.arraycopy(NbProtocol.u16Le(210), 0, bbRaw, 0x16, 2);
+        System.arraycopy(NbProtocol.u16Le(24), 0, bbRaw, 0x18, 2);
+        System.arraycopy(NbProtocol.u16Le(12), 0, bbRaw, 0x1A, 2);
+        System.arraycopy(NbProtocol.u32Le(3660L), 0, bbRaw, 0x1C, 4);
+        BfgService.BlackBox bb = BfgService.parseBlackBox(bbRaw);
+        assertTrue(bb.valid, "BlackBox should be valid");
+        assertTrue(bb.peakDisMa == 85400L && bb.peakChgMa == 18200L, "BlackBox peak currents mismatch");
+        assertTrue(bb.tripDisMah == 45600L && bb.tripChgMah == 3200L, "BlackBox trip mAh mismatch");
+        assertTrue(bb.minV10Mv == 7250 && bb.maxV10Mv == 8390, "BlackBox voltage min/max mismatch");
+        assertTrue(bb.maxTemp01C == 385 && bb.minTemp01C == 210, "BlackBox temp max/min mismatch");
+        assertTrue(bb.dcirMOhm == 24 && bb.dcirSamples == 12 && bb.runSeconds == 3660L, "BlackBox dcir/runSeconds mismatch");
+
+        byte[] bbReset = new byte[32];
+        System.arraycopy(NbProtocol.u16Le(0xFFFF), 0, bbReset, 0x10, 2);
+        System.arraycopy(NbProtocol.u16Le(0x0000), 0, bbReset, 0x12, 2);
+        System.arraycopy(NbProtocol.u16Le(0xFE70), 0, bbReset, 0x14, 2);
+        System.arraycopy(NbProtocol.u16Le(0x05DC), 0, bbReset, 0x16, 2);
+        BfgService.BlackBox bbR = BfgService.parseBlackBox(bbReset);
+        assertTrue(bbR.valid && bbR.minV10Mv == 0xFFFF && bbR.maxV10Mv == 0, "BlackBox reset voltage sentinel mismatch");
+        assertTrue(bbR.maxTemp01C == -400 && bbR.minTemp01C == 1500, "BlackBox reset temp sentinel mismatch");
+
+        byte[] sohRaw = new byte[16];
+        System.arraycopy(NbProtocol.u16Le(5800), 0, sohRaw, 0x00, 2);
+        System.arraycopy(NbProtocol.u16Le(10000), 0, sohRaw, 0x02, 2);
+        System.arraycopy(NbProtocol.u16Le(985), 0, sohRaw, 0x04, 2);
+        System.arraycopy(NbProtocol.u16Le(7), 0, sohRaw, 0x06, 2);
+        sohRaw[0x08] = 1;
+        sohRaw[0x09] = 25;
+        System.arraycopy(NbProtocol.u16Le(4200), 0, sohRaw, 0x0A, 2);
+        BfgService.SohLearn sl = BfgService.parseSohLearn(sohRaw);
+        assertTrue(sl.valid, "SohLearn should be valid");
+        assertTrue(sl.lastLearnedMah == 58000 && sl.smoothCapMah == 100000, "SohLearn 10mAh->mAh scaling mismatch");
+        assertTrue(sl.soh01Pct == 985 && sl.learnCount == 7 && sl.accChgMah == 42000, "SohLearn fields mismatch");
+
+        System.out.println("ALL PROTOCOL SELF-TESTS PASSED! (Gen2 + V4.0.0 dual-mode fw=26512B + 18 NCM OCV presets + BlackBox/SOH)");
     }
 
     private static void assertTrue(boolean cond, String msg) {

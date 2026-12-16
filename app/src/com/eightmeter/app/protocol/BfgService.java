@@ -95,17 +95,17 @@ public final class BfgService {
 
     public static final class BlackBox {
         public boolean valid;
-        public int peakDisMa;
-        public int peakChgMa;
-        public int tripDisMah;
-        public int tripChgMah;
+        public long peakDisMa;
+        public long peakChgMa;
+        public long tripDisMah;
+        public long tripChgMah;
         public int maxV10Mv;
         public int minV10Mv;
         public int maxTemp01C;
         public int minTemp01C;
         public int dcirMOhm;
         public int dcirSamples;
-        public int runMinutes;
+        public long runSeconds;
     }
 
     public static final class SohLearn {
@@ -285,12 +285,12 @@ public final class BfgService {
 
         try {
             byte[] segD0 = session.readReg(NbProtocol.BOARD_BFG, 0xD0, 32);
-            s.blackBox = parseBlackBox(segD0, capScale);
+            s.blackBox = parseBlackBox(segD0);
         } catch (Exception ignored) {}
 
         try {
             byte[] segF0 = session.readReg(NbProtocol.BOARD_BFG, 0xF0, 16);
-            s.sohLearn = parseSohLearn(segF0, capScale);
+            s.sohLearn = parseSohLearn(segF0);
         } catch (Exception ignored) {}
 
         try {
@@ -338,35 +338,35 @@ public final class BfgService {
         return pts;
     }
 
-    public static BlackBox parseBlackBox(byte[] b, int capScale) {
+    public static BlackBox parseBlackBox(byte[] b) {
         BlackBox bb = new BlackBox();
-        if (b == null || b.length < 24) return bb;
+        if (b == null || b.length < 32) return bb;
         bb.valid = true;
-        bb.peakDisMa = NbProtocol.getU16Le(b, 0x00) * 10;
-        bb.peakChgMa = NbProtocol.getU16Le(b, 0x02) * 10;
-        bb.tripDisMah = NbProtocol.getU16Le(b, 0x04) * capScale;
-        bb.tripChgMah = NbProtocol.getU16Le(b, 0x06) * capScale;
-        bb.maxV10Mv = NbProtocol.getU16Le(b, 0x08);
-        bb.minV10Mv = NbProtocol.getU16Le(b, 0x0A);
-        bb.maxTemp01C = NbProtocol.getS16Le(b, 0x0C);
-        bb.minTemp01C = NbProtocol.getS16Le(b, 0x0E);
-        bb.dcirMOhm = NbProtocol.getU16Le(b, 0x10);
-        bb.dcirSamples = NbProtocol.getU16Le(b, 0x12);
-        bb.runMinutes = NbProtocol.getU16Le(b, 0x14);
+        bb.peakDisMa = NbProtocol.getU32Le(b, 0x00);
+        bb.peakChgMa = NbProtocol.getU32Le(b, 0x04);
+        bb.tripDisMah = NbProtocol.getU32Le(b, 0x08);
+        bb.tripChgMah = NbProtocol.getU32Le(b, 0x0C);
+        bb.minV10Mv = NbProtocol.getU16Le(b, 0x10);
+        bb.maxV10Mv = NbProtocol.getU16Le(b, 0x12);
+        bb.maxTemp01C = NbProtocol.getS16Le(b, 0x14);
+        bb.minTemp01C = NbProtocol.getS16Le(b, 0x16);
+        bb.dcirMOhm = NbProtocol.getU16Le(b, 0x18);
+        bb.dcirSamples = NbProtocol.getU16Le(b, 0x1A);
+        bb.runSeconds = NbProtocol.getU32Le(b, 0x1C);
         return bb;
     }
 
-    public static SohLearn parseSohLearn(byte[] b, int capScale) {
+    public static SohLearn parseSohLearn(byte[] b) {
         SohLearn s = new SohLearn();
-        if (b == null || b.length < 14) return s;
+        if (b == null || b.length < 12) return s;
         s.valid = true;
-        s.lastLearnedMah = NbProtocol.getU16Le(b, 0x00) * capScale;
-        s.smoothCapMah = NbProtocol.getU16Le(b, 0x02) * capScale;
+        s.lastLearnedMah = NbProtocol.getU16Le(b, 0x00) * 10;
+        s.smoothCapMah = NbProtocol.getU16Le(b, 0x02) * 10;
         s.soh01Pct = NbProtocol.getU16Le(b, 0x04);
         s.learnCount = NbProtocol.getU16Le(b, 0x06);
         s.trackState = b[0x08] & 0xFF;
         s.startSoc = b[0x09] & 0xFF;
-        s.accChgMah = NbProtocol.getU16Le(b, 0x0A) * capScale;
+        s.accChgMah = NbProtocol.getU16Le(b, 0x0A) * 10;
         return s;
     }
 

@@ -129,6 +129,13 @@ public final class NbProtocol {
                 | ((b[off + 3] & 0xFF) << 24);
     }
 
+    public static long getU32Le(byte[] b, int off) {
+        return (b[off] & 0xFFL)
+                | ((b[off + 1] & 0xFFL) << 8)
+                | ((b[off + 2] & 0xFFL) << 16)
+                | ((b[off + 3] & 0xFFL) << 24);
+    }
+
     public static byte[] u16Le(int v) {
         return new byte[]{(byte) (v & 0xFF), (byte) ((v >>> 8) & 0xFF)};
     }

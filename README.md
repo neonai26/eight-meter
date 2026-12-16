@@ -26,4 +26,4 @@ An Android Bluetooth tool for debugging factory metering modules and using enhan
 
 ## Download
 
-- Signed Android APK (Android 7.0+): [`releases/八号修车_v1.0.4.apk`](releases/八号修车_v1.0.4.apk)
+- Signed Android APK (Android 7.0+): [`releases/八号修车_v1.0.5.apk`](releases/八号修车_v1.0.5.apk)
