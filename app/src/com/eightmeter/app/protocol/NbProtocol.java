@@ -34,6 +34,7 @@ public final class NbProtocol {
     public static final int VER_MOD_V12 = 0x0588;
     public static final int VER_MOD_V13 = 0x0589;
     public static final int VER_MOD_V14 = 0x058A;
+    public static final int VER_MOD_V400 = 0x0400;
 
     private NbProtocol() {}
 
@@ -174,6 +175,7 @@ public final class NbProtocol {
         if (ver == VER_MOD_V12) return "增强版 V12";
         if (ver == VER_BOOTLOADER) return "恢复模式 (" + formatVersionShort(ver) + ")";
         if (isV4FactoryVersion(ver)) return "原厂版 " + formatVersionShort(ver);
-        return "未知版本 " + formatVersionShort(ver);
+        if (ver == 0) return "原厂调试模式";
+        return "当前版本 " + formatVersionShort(ver);
     }
 }

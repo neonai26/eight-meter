@@ -30,7 +30,6 @@ public final class BfgService {
 
     public static final int CHEM_NCM_STD = 0;
     public static final int CHEM_NCM_HV = 1;
-    public static final int CHEM_LFP = 2;
 
     private static final int[] CELL_OCV_NCM_STD_MV = {
             3000, 3450, 3550, 3600, 3650, 3710, 3790, 3880, 3980, 4080, 4200
@@ -38,29 +37,29 @@ public final class BfgService {
     private static final int[] CELL_OCV_NCM_HV_MV = {
             3000, 3520, 3600, 3650, 3710, 3780, 3870, 3970, 4080, 4200, 4350
     };
-    private static final int[] CELL_OCV_LFP_MV = {
-            2500, 3050, 3180, 3220, 3250, 3270, 3290, 3310, 3330, 3360, 3600
-    };
 
     public static int getPresetSeriesCount(int nominalV, int chem, int extraSeries) {
-        int base;
-        if (chem == CHEM_LFP) {
-            base = (nominalV == 48) ? 16 : (nominalV == 60 ? 20 : 24);
-        } else {
-            base = (nominalV == 48) ? 13 : (nominalV == 60 ? 16 : 20);
-        }
+        int base = (nominalV == 48) ? 13 : (nominalV == 60 ? 16 : 20);
         return base + extraSeries;
     }
 
     public static int[] buildPresetOcvCurve(int nominalV, int chem, int extraSeries) {
         int series = getPresetSeriesCount(nominalV, chem, extraSeries);
-        int[] cell = (chem == CHEM_NCM_HV) ? CELL_OCV_NCM_HV_MV
-                : (chem == CHEM_LFP ? CELL_OCV_LFP_MV : CELL_OCV_NCM_STD_MV);
+        int[] cell = (chem == CHEM_NCM_HV) ? CELL_OCV_NCM_HV_MV : CELL_OCV_NCM_STD_MV;
         int[] out = new int[11];
         for (int i = 0; i < 11; i++) {
             out[i] = (cell[i] * series + 5) / 10;
         }
         return out;
+    }
+
+    public static boolean probeModdedSoftCfg(NinebotSession session) {
+        try {
+            byte[] sc = session.readReg(NbProtocol.BOARD_BFG, 0xB0, 32);
+            return parseSoftCfg(sc).valid;
+        } catch (Exception ignored) {
+            return false;
+        }
     }
 
     public static final int[] DEFAULT_OCV_20S = new int[]{

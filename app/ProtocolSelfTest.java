@@ -13,7 +13,7 @@ public final class ProtocolSelfTest {
         byte[] fw = Files.readAllBytes(Paths.get(args[0]));
         if (fw.length != 26512) throw new AssertionError("Unexpected firmware size: " + fw.length);
         long vsum = NbProtocol.iapVerifySum(fw);
-        if (vsum != 0xffdcb2bdL) {
+        if (vsum != 0xffdcb348L) {
             throw new AssertionError(String.format("iapVerifySum mismatch: 0x%08x", vsum));
         }
 
@@ -104,9 +104,10 @@ public final class ProtocolSelfTest {
         BfgService.SoftCfg parsedSwap = BfgService.parseSoftCfg(sc);
         assertTrue(parsedSwap.valid && (parsedSwap.flags & 0x10) != 0, "SoftCfg bit4 should enable rider swap-battery mode");
 
+        assertTrue((fw[0x3C34] & 0xFF) == 0x00 && (fw[0x3C3A] & 0xFF) == 0x04, "Firmware version must be V4.0.0 (0x0400)");
         int[] testVolts = {48, 60, 72};
         for (int v : testVolts) {
-            for (int chem = 0; chem <= 2; chem++) {
+            for (int chem = 0; chem <= 1; chem++) {
                 for (int extra = 0; extra <= 2; extra++) {
                     int[] curve = BfgService.buildPresetOcvCurve(v, chem, extra);
                     assertTrue(curve.length == 11, "Preset curve must have 11 points");
@@ -119,9 +120,9 @@ public final class ProtocolSelfTest {
         }
         assertTrue(BfgService.getPresetSeriesCount(72, BfgService.CHEM_NCM_STD, 0) == 20, "72V NCM should be 20S");
         assertTrue(BfgService.getPresetSeriesCount(72, BfgService.CHEM_NCM_STD, 2) == 22, "72V NCM +2 should be 22S");
-        assertTrue(BfgService.getPresetSeriesCount(72, BfgService.CHEM_LFP, 0) == 24, "72V LFP should be 24S");
+        assertTrue(BfgService.getPresetSeriesCount(48, BfgService.CHEM_NCM_HV, 1) == 14, "48V HV NCM +1 should be 14S");
 
-        System.out.println("ALL PROTOCOL SELF-TESTS PASSED! (Gen2 + dual-mode fw=26512B + 27 OCV presets)");
+        System.out.println("ALL PROTOCOL SELF-TESTS PASSED! (Gen2 + V4.0.0 dual-mode fw=26512B + 18 NCM OCV presets)");
     }
 
     private static void assertTrue(boolean cond, String msg) {

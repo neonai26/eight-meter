@@ -368,11 +368,13 @@ public final class NinebotSession {
             return disVer;
         }
 
-        int bfgVer = readU16(NbProtocol.BOARD_BFG, 0x18);
-        if (bfgVer != 0 && bfgVer != 0xFFFF) {
-            return bfgVer;
-        }
-        throw new Exception("未能读取到计量模块版本，请确认车辆配备第四代计量模块");
+        try {
+            int bfgVer = readU16(NbProtocol.BOARD_BFG, 0x18);
+            if (bfgVer != 0 && bfgVer != 0xFFFF) {
+                return bfgVer;
+            }
+        } catch (Exception ignored) {}
+        return 0;
     }
 
     private byte[] loadPassword(String sn) {

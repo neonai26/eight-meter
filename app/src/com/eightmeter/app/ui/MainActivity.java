@@ -89,6 +89,7 @@ public final class MainActivity extends Activity {
 
     private NinebotSession session;
     private int bfgVersion = 0;
+    private boolean isModdedConnected = false;
     private BfgService.FactorySettings factorySettings = new BfgService.FactorySettings();
     private BfgService.BfgSnapshot snapshot = null;
     private int activeModTab = 0;
@@ -129,6 +130,7 @@ public final class MainActivity extends Activity {
         session = new NinebotSession(this);
         session.setDisconnectListener(() -> uiHandler.post(() -> {
             bfgVersion = 0;
+            isModdedConnected = false;
             snapshot = null;
             dismissBusyDialog();
             toast("车辆蓝牙已断开");
@@ -161,7 +163,7 @@ public final class MainActivity extends Activity {
         topBar.setPadding(UiKit.dp(this, 20), UiKit.dp(this, 16), UiKit.dp(this, 20), UiKit.dp(this, 12));
 
         TextView tvTitle = new TextView(this);
-        tvTitle.setText("8 号计量");
+        tvTitle.setText("八号修车");
         tvTitle.setTextColor(UiKit.COLOR_TEXT);
         tvTitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 22);
         tvTitle.setTypeface(Typeface.DEFAULT_BOLD);
@@ -219,12 +221,10 @@ public final class MainActivity extends Activity {
 
         renderConnectedHeader();
 
-        if (NbProtocol.isV4FactoryVersion(bfgVersion)) {
-            renderFactoryV4Screen();
-        } else if (NbProtocol.isModdedVersion(bfgVersion)) {
+        if (isModdedConnected) {
             renderModdedConsoleScreen();
         } else {
-            renderUnsupportedScreen();
+            renderFactoryV4Screen();
         }
     }
 
@@ -365,14 +365,17 @@ public final class MainActivity extends Activity {
         tvName.setTypeface(Typeface.DEFAULT_BOLD);
         left.addView(tvName);
 
-        int badgeColor = NbProtocol.isModdedVersion(bfgVersion)
+        int badgeColor = isModdedConnected
                 ? UiKit.COLOR_SUCCESS
                 : (NbProtocol.isV4FactoryVersion(bfgVersion) ? UiKit.COLOR_PRIMARY : UiKit.COLOR_WARN);
-        int badgeBg = NbProtocol.isModdedVersion(bfgVersion)
+        int badgeBg = isModdedConnected
                 ? UiKit.COLOR_SUCCESS_BG
                 : (NbProtocol.isV4FactoryVersion(bfgVersion) ? UiKit.COLOR_PRIMARY_LIGHT : UiKit.COLOR_WARN_BG);
+        String verLabel = isModdedConnected
+                ? (NbProtocol.isV4FactoryVersion(bfgVersion) ? "增强版 V4.0.0" : NbProtocol.formatVersionFriendly(bfgVersion))
+                : NbProtocol.formatVersionFriendly(bfgVersion);
 
-        TextView tvVer = UiKit.makeBadge(this, NbProtocol.formatVersionFriendly(bfgVersion), badgeColor, badgeBg);
+        TextView tvVer = UiKit.makeBadge(this, verLabel, badgeColor, badgeBg);
         LinearLayout.LayoutParams vlp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         vlp.topMargin = UiKit.dp(this, 6);
@@ -390,6 +393,7 @@ public final class MainActivity extends Activity {
         btnDisc.setOnClickListener(v -> {
             session.disconnect();
             bfgVersion = 0;
+            isModdedConnected = false;
             snapshot = null;
             renderCurrentScreen();
         });
@@ -402,40 +406,57 @@ public final class MainActivity extends Activity {
     }
 
     private void renderFactoryV4Screen() {
-
-        LinearLayout upCard = UiKit.makeCard(this);
-        upCard.setBackground(UiKit.roundedRect(UiKit.COLOR_PRIMARY_LIGHT, 16, UiKit.COLOR_PRIMARY, 1, this));
-
+        boolean isV4 = NbProtocol.isV4FactoryVersion(bfgVersion);
         boolean isBoot = NbProtocol.isBootloaderVersion(bfgVersion);
-        TextView tvTitle = UiKit.makeSectionTitle(this, isBoot ? "恢复增强版计量" : "升级至增强版计量");
-        tvTitle.setTextColor(UiKit.COLOR_PRIMARY);
-        upCard.addView(tvTitle);
 
-        TextView tvDesc = UiKit.makeHintText(
-                this,
-                isBoot
-                        ? "检测到上次升级未完成，点击下方按钮即可重新写入并恢复正常。"
-                        : "当前为原厂计量版本，支持一键升级增强版：解锁 20~200Ah 容量自定义、11 档电量曲线与电池体检功能。"
-        );
-        tvDesc.setTextColor(UiKit.COLOR_TEXT);
-        LinearLayout.LayoutParams dlp = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        dlp.bottomMargin = UiKit.dp(this, 14);
-        tvDesc.setLayoutParams(dlp);
-        upCard.addView(tvDesc);
+        if (isV4) {
+            LinearLayout upCard = UiKit.makeCard(this);
+            upCard.setBackground(UiKit.roundedRect(UiKit.COLOR_PRIMARY_LIGHT, 16, UiKit.COLOR_PRIMARY, 1, this));
 
-        Button btnUpgrade = UiKit.makeButton(
-                this,
-                isBoot ? "立即恢复升级" : "一键升级增强版",
-                UiKit.COLOR_PRIMARY,
-                Color.WHITE
-        );
-        btnUpgrade.setOnClickListener(v -> confirmAndFlash());
-        upCard.addView(btnUpgrade);
-        contentContainer.addView(upCard);
+            TextView tvTitle = UiKit.makeSectionTitle(this, isBoot ? "恢复增强版计量" : "升级至增强版计量");
+            tvTitle.setTextColor(UiKit.COLOR_PRIMARY);
+            upCard.addView(tvTitle);
 
-        if (isBoot) {
-            return;
+            TextView tvDesc = UiKit.makeHintText(
+                    this,
+                    isBoot
+                            ? "检测到上次升级未完成，点击下方按钮即可重新写入并恢复正常。"
+                            : "当前为原厂计量版本，支持一键升级增强版（仅支持三元锂电池）：解锁 20~200Ah 自定义、11 档曲线与骑手换电模式。"
+            );
+            tvDesc.setTextColor(UiKit.COLOR_TEXT);
+            LinearLayout.LayoutParams dlp = new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            dlp.bottomMargin = UiKit.dp(this, 14);
+            tvDesc.setLayoutParams(dlp);
+            upCard.addView(tvDesc);
+
+            Button btnUpgrade = UiKit.makeButton(
+                    this,
+                    isBoot ? "立即恢复升级" : "一键升级增强版",
+                    UiKit.COLOR_PRIMARY,
+                    Color.WHITE
+            );
+            btnUpgrade.setOnClickListener(v -> confirmAndFlash());
+            upCard.addView(btnUpgrade);
+            contentContainer.addView(upCard);
+
+            if (isBoot) {
+                return;
+            }
+        } else {
+            LinearLayout infoCard = UiKit.makeCard(this);
+            infoCard.setBackground(UiKit.roundedRect(UiKit.COLOR_WARN_BG, 16, UiKit.COLOR_WARN, 1, this));
+            TextView tvTitle = UiKit.makeSectionTitle(this, "原厂功能调试模式");
+            tvTitle.setTextColor(UiKit.COLOR_WARN);
+            infoCard.addView(tvTitle);
+            String verHint = (bfgVersion == 0)
+                    ? "未检测到 V4 计量模块，暂不支持刷写增强版固件；您仍可正常使用下方原厂电池规格选择、仪表限流及平台设置功能。"
+                    : ("检测到当前版本为 " + NbProtocol.formatVersionShort(bfgVersion)
+                            + "，暂不支持刷写增强版固件；您仍可正常使用下方原厂电池规格选择、仪表限流及平台设置功能。");
+            TextView tvDesc = UiKit.makeHintText(this, verHint);
+            tvDesc.setTextColor(UiKit.COLOR_TEXT);
+            infoCard.addView(tvDesc);
+            contentContainer.addView(infoCard);
         }
 
         LinearLayout presetCard = UiKit.makeCard(this);
@@ -922,7 +943,7 @@ public final class MainActivity extends Activity {
             contentContainer.addView(slCard);
         }
 
-        boolean isV13Plus = NbProtocol.isV13PlusVersion(bfgVersion);
+        boolean isV13Plus = NbProtocol.isV13PlusVersion(bfgVersion) || (isModdedConnected && s.softCfg.valid);
         LinearLayout toolCard = UiKit.makeCard(this);
         toolCard.addView(UiKit.makeSectionTitle(this, "维护与校准"));
 
@@ -996,30 +1017,6 @@ public final class MainActivity extends Activity {
         }
 
         contentContainer.addView(toolCard);
-    }
-
-    private void renderUnsupportedScreen() {
-        LinearLayout card = UiKit.makeCard(this);
-        card.addView(UiKit.makeSectionTitle(this, "当前版本暂不支持"));
-        TextView tv = UiKit.makeHintText(
-                this,
-                "检测到的计量模块版本为 " + NbProtocol.formatVersionShort(bfgVersion)
-                        + "。\n本软件仅支持原厂 V4.x.x 计量模块升级至增强版，暂不支持当前版本。"
-        );
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        lp.bottomMargin = UiKit.dp(this, 14);
-        tv.setLayoutParams(lp);
-        card.addView(tv);
-
-        Button btnDisc = UiKit.makeOutlineButton(this, "断开连接", UiKit.COLOR_SUBTEXT);
-        btnDisc.setOnClickListener(v -> {
-            session.disconnect();
-            bfgVersion = 0;
-            renderCurrentScreen();
-        });
-        card.addView(btnDisc);
-        contentContainer.addView(card);
     }
 
     private void startBleScanWithCheck() {
@@ -1141,17 +1138,20 @@ public final class MainActivity extends Activity {
                 updateBusyDialog("正在读取计量模块版本...", -1);
                 int ver = session.readBfgVersion();
                 bfgVersion = ver;
+                boolean modded = NbProtocol.isModdedVersion(ver)
+                        || (NbProtocol.isV4FactoryVersion(ver) && !NbProtocol.isBootloaderVersion(ver) && BfgService.probeModdedSoftCfg(session));
+                isModdedConnected = modded;
 
-                if (NbProtocol.isV4FactoryVersion(ver) && !NbProtocol.isBootloaderVersion(ver)) {
-                    updateBusyDialog("正在读取当前设置...", -1);
-                    factorySettings = BfgService.readFactorySettings(session);
-                    snapshot = null;
-                } else if (NbProtocol.isModdedVersion(ver)) {
+                if (modded) {
                     updateBusyDialog("正在读取电池诊断数据...", -1);
                     snapshot = BfgService.readFullSnapshot(session);
                     activeModTab = 0;
                 } else {
                     snapshot = null;
+                    if (!NbProtocol.isBootloaderVersion(ver)) {
+                        updateBusyDialog("正在读取当前设置...", -1);
+                        factorySettings = BfgService.readFactorySettings(session);
+                    }
                 }
 
                 uiHandler.post(() -> {
@@ -1162,6 +1162,7 @@ public final class MainActivity extends Activity {
             } catch (Exception e) {
                 session.disconnect();
                 bfgVersion = 0;
+                isModdedConnected = false;
                 snapshot = null;
                 uiHandler.post(() -> {
                     dismissBusyDialog();
@@ -1178,11 +1179,16 @@ public final class MainActivity extends Activity {
             try {
                 int ver = session.readBfgVersion();
                 bfgVersion = ver;
-                if (NbProtocol.isV4FactoryVersion(ver) && !NbProtocol.isBootloaderVersion(ver)) {
-                    factorySettings = BfgService.readFactorySettings(session);
-                    snapshot = null;
-                } else if (NbProtocol.isModdedVersion(ver)) {
+                boolean modded = NbProtocol.isModdedVersion(ver)
+                        || (NbProtocol.isV4FactoryVersion(ver) && !NbProtocol.isBootloaderVersion(ver) && BfgService.probeModdedSoftCfg(session));
+                isModdedConnected = modded;
+                if (modded) {
                     snapshot = BfgService.readFullSnapshot(session);
+                } else {
+                    snapshot = null;
+                    if (!NbProtocol.isBootloaderVersion(ver)) {
+                        factorySettings = BfgService.readFactorySettings(session);
+                    }
                 }
                 uiHandler.post(() -> {
                     dismissBusyDialog();
@@ -1199,15 +1205,16 @@ public final class MainActivity extends Activity {
     }
 
     private void confirmAndFlash() {
-        if (!NbProtocol.isV4FactoryVersion(bfgVersion)) {
+        if (!NbProtocol.isV4FactoryVersion(bfgVersion) || isModdedConnected) {
             toast("仅限原厂 V4.x.x 版本升级");
             return;
         }
-        confirmAction(
-                "确认升级增强版计量",
-                "升级大约需要 1 分钟。\n\n升级期间请保持车辆通电、手机靠近车辆，切勿断电或退出软件。",
-                this::executeBuiltInFlash
-        );
+        new AlertDialog.Builder(this)
+                .setTitle("升级前重要提示")
+                .setMessage("本增强版固件仅支持三元锂电池，不支持铅酸电池和磷酸铁锂等其他类型电池。\n\n升级过程约 1 分钟，期间请保持车辆通电、手机靠近车辆，切勿断电或退出软件。\n\n请确认电池类型无误后再开始升级。")
+                .setNegativeButton("退出", null)
+                .setPositiveButton("确认升级", (d, w) -> executeBuiltInFlash())
+                .show();
     }
 
     private void executeBuiltInFlash() {
@@ -1220,16 +1227,22 @@ public final class MainActivity extends Activity {
                 updateBusyDialog("正在验证新版本...", 100);
                 int newVer = session.readBfgVersion();
                 bfgVersion = newVer;
-                if (NbProtocol.isModdedVersion(newVer)) {
+                boolean modded = NbProtocol.isModdedVersion(newVer)
+                        || (NbProtocol.isV4FactoryVersion(newVer) && !NbProtocol.isBootloaderVersion(newVer) && BfgService.probeModdedSoftCfg(session));
+                isModdedConnected = modded;
+                if (modded) {
                     snapshot = BfgService.readFullSnapshot(session);
                     activeModTab = 0;
                 }
+                final String okVer = (modded && NbProtocol.isV4FactoryVersion(bfgVersion))
+                        ? "增强版 V4.0.0"
+                        : NbProtocol.formatVersionFriendly(bfgVersion);
 
                 uiHandler.post(() -> {
                     dismissBusyDialog();
                     new AlertDialog.Builder(MainActivity.this)
                             .setTitle("升级成功")
-                            .setMessage("已成功升级至「" + NbProtocol.formatVersionFriendly(bfgVersion)
+                            .setMessage("已成功升级至「" + okVer
                                     + "」，现在可以直接使用电池诊断与参数控制台。")
                             .setPositiveButton("开始使用", (d, w) -> renderCurrentScreen())
                             .setCancelable(false)
@@ -1264,6 +1277,7 @@ public final class MainActivity extends Activity {
                 uiHandler.post(() -> {
                     dismissBusyDialog();
                     showErrorDialog("操作未成功", e.getMessage());
+                    renderCurrentScreen();
                 });
             }
         });
@@ -1309,11 +1323,11 @@ public final class MainActivity extends Activity {
         tvSummary.setPadding(UiKit.dp(this, 12), UiKit.dp(this, 10), UiKit.dp(this, 12), UiKit.dp(this, 10));
 
         Button[] voltBtns = new Button[3];
-        Button[] chemBtns = new Button[3];
+        Button[] chemBtns = new Button[2];
         Button[] extraBtns = new Button[3];
 
         int[] volts = {48, 60, 72};
-        String[] chemNames = {"普压三元", "高压三元", "磷酸铁锂"};
+        String[] chemNames = {"普压三元", "高压三元"};
         String[] extraNames = {"标准串数", "+1 串", "+2 串"};
 
         Runnable refreshUi = () -> {
@@ -1322,13 +1336,14 @@ public final class MainActivity extends Activity {
                 voltBtns[i].setBackground(UiKit.roundedRect(av ? UiKit.COLOR_PRIMARY : UiKit.COLOR_CARD, 10, av ? UiKit.COLOR_PRIMARY : UiKit.COLOR_BORDER, 1, this));
                 voltBtns[i].setTextColor(av ? Color.WHITE : UiKit.COLOR_TEXT);
 
-                boolean ac = (i == selChem[0]);
-                chemBtns[i].setBackground(UiKit.roundedRect(ac ? UiKit.COLOR_PRIMARY : UiKit.COLOR_CARD, 10, ac ? UiKit.COLOR_PRIMARY : UiKit.COLOR_BORDER, 1, this));
-                chemBtns[i].setTextColor(ac ? Color.WHITE : UiKit.COLOR_TEXT);
-
                 boolean ae = (i == selExtra[0]);
                 extraBtns[i].setBackground(UiKit.roundedRect(ae ? UiKit.COLOR_PRIMARY : UiKit.COLOR_CARD, 10, ae ? UiKit.COLOR_PRIMARY : UiKit.COLOR_BORDER, 1, this));
                 extraBtns[i].setTextColor(ae ? Color.WHITE : UiKit.COLOR_TEXT);
+            }
+            for (int i = 0; i < 2; i++) {
+                boolean ac = (i == selChem[0]);
+                chemBtns[i].setBackground(UiKit.roundedRect(ac ? UiKit.COLOR_PRIMARY : UiKit.COLOR_CARD, 10, ac ? UiKit.COLOR_PRIMARY : UiKit.COLOR_BORDER, 1, this));
+                chemBtns[i].setTextColor(ac ? Color.WHITE : UiKit.COLOR_TEXT);
             }
             int sCnt = BfgService.getPresetSeriesCount(selVolt[0], selChem[0], selExtra[0]);
             int[] pts = BfgService.buildPresetOcvCurve(selVolt[0], selChem[0], selExtra[0]);
